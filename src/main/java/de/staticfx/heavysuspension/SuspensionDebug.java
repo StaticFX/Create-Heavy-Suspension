@@ -7,15 +7,13 @@ import net.minecraft.world.phys.Vec3;
 import org.slf4j.Logger;
 
 public final class SuspensionDebug {
-    public static final boolean ENABLED = true;
-
     private static final Logger LOGGER = LogUtils.getLogger();
 
     private SuspensionDebug() {
     }
 
     public static void logWheel(BlockEntity wheel, double compression, double impulse, double offroadImpulse, Vec3i hitNormal, Vec3 offroadDirection) {
-        if (!ENABLED || wheel.getLevel() == null) {
+        if (!HeavySuspensionConfig.debugLogging() || wheel.getLevel() == null) {
             return;
         }
 
