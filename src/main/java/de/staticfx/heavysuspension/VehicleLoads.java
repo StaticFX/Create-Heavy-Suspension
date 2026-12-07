@@ -33,7 +33,7 @@ public final class VehicleLoads {
     private final VehicleLoadDistribution distribution;
 
     private double[] impulses;
-    private boolean[] consumed;
+    private boolean[] measured;
 
     private VehicleLoads(long tick, List<BlockEntity> wheels, List<Vec3> contacts, VehicleLoadDistribution distribution) {
         this.tick = tick;
@@ -69,29 +69,43 @@ public final class VehicleLoads {
             return Double.NaN;
         }
 
-        if (consumed == null || consumed[index]) {
-            impulses = physics.solveVehicle(solveInput(index, massData, motion, timeStep)).orElse(null);
-            consumed = new boolean[wheels.size()];
+        if (measured == null || measured[index]) {
+            measured = new boolean[wheels.size()];
+            impulses = null;
         }
 
-        consumed[index] = true;
+        measured[index] = true;
+        if (impulses == null || disagreesWithSolve(index)) {
+            impulses = physics.solveVehicle(solveInput(massData, motion, timeStep)).orElse(null);
+        }
+
         return impulses == null ? Double.NaN : impulses[index];
     }
 
-    private VehicleSolveInput solveInput(int freshIndex, MassData massData, BodyMotion motion, double timeStep) {
+    private boolean disagreesWithSolve(int index) {
+        boolean touching = compressionOf(wheels.get(index)) > 0;
+        boolean pushing = impulses[index] > 0;
+        return touching != pushing;
+    }
+
+    private VehicleSolveInput solveInput(MassData massData, BodyMotion motion, double timeStep) {
         List<SolverWheel> solverWheels = new ArrayList<>(wheels.size());
         for (int i = 0; i < wheels.size(); i++) {
             BlockEntity wheel = wheels.get(i);
-            double compression = wheel instanceof WheelContact contact ? contact.heavysuspension$compression() : WheelContact.NOT_IN_RANGE;
             solverWheels.add(new SolverWheel(
                     contacts.get(i),
                     StiffnessBehaviour.multiplierOf(wheel),
+                    StiffnessBehaviour.autoLevelOf(wheel),
                     distribution.loadFractions()[i],
-                    compression,
-                    i == freshIndex ? 0 : 1));
+                    compressionOf(wheel),
+                    measured[i] ? 0 : 1));
         }
 
         return new VehicleSolveInput(massProperties(massData), solverWheels, motion, timeStep);
+    }
+
+    private static double compressionOf(BlockEntity wheel) {
+        return wheel instanceof WheelContact contact ? contact.heavysuspension$compression() : WheelContact.NOT_IN_RANGE;
     }
 
     private static VehicleLoads compute(ServerSubLevel subLevel, Class<?> wheelType, MassData massData, double timeStep, WheelPhysics physics, long tick) {
@@ -133,7 +147,7 @@ public final class VehicleLoads {
         return new VehicleLoadDistribution(fractions);
     }
 
-    private static Vec3 contactPoint(BlockEntity wheel) {
+    public static Vec3 contactPoint(BlockEntity wheel) {
         BlockPos pos = wheel.getBlockPos();
         return wheel.getBlockState().getOptionalValue(BlockStateProperties.HORIZONTAL_FACING)
                 .map(facing -> pos.relative(facing).getCenter())

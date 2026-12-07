@@ -31,15 +31,20 @@ import java.util.List;
 public class StiffnessBehaviour extends ScrollValueBehaviour {
     public static final BehaviourType<StiffnessBehaviour> TYPE = new BehaviourType<>();
     private static final String NBT_KEY = "HeavySuspensionStiffnessPercent";
+    private static final String AUTO_NBT_KEY = "HeavySuspensionAutoLevel";
     private static final String LEGACY_NBT_KEY = "HeavySuspensionStiffness";
-    private static final int MIN_PERCENT = 25;
+    private static final int MIN_PERCENT = 1;
     private static final int MAX_PERCENT = 100_000;
     private static final int BOARD_SIZE = 100;
+    private static final int AUTO_ROW = 0;
+    private static final int LAST_ROW = 4;
+
+    private boolean autoLevel = true;
 
     public StiffnessBehaviour(SmartBlockEntity be) {
         super(Component.translatable("cheavysuspension.scroll_option.stiffness"), be, new DialSlot());
         between(MIN_PERCENT, MAX_PERCENT);
-        withFormatter(StiffnessBehaviour::formatMultiplier);
+        withFormatter(percent -> format(autoLevel, percent));
         value = 100;
     }
 
@@ -47,14 +52,29 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
         return value / 100.0;
     }
 
+    public boolean autoLevel() {
+        return autoLevel;
+    }
+
     public static double multiplierOf(BlockEntity wheel) {
-        StiffnessBehaviour stiffness = wheel instanceof SmartBlockEntity smart ? smart.getBehaviour(TYPE) : null;
+        StiffnessBehaviour stiffness = of(wheel);
         return stiffness == null ? 1 : stiffness.multiplier();
+    }
+
+    public static boolean autoLevelOf(BlockEntity wheel) {
+        StiffnessBehaviour stiffness = of(wheel);
+        return stiffness != null && stiffness.autoLevel();
+    }
+
+    private static StiffnessBehaviour of(BlockEntity wheel) {
+        return wheel instanceof SmartBlockEntity smart ? smart.getBehaviour(TYPE) : null;
     }
 
     @Override
     public ValueSettingsBoard createBoard(Player player, BlockHitResult hitResult) {
         List<Component> rows = List.of(
+                Component.translatable("cheavysuspension.scroll_option.stiffness.auto"),
+                Component.translatable("cheavysuspension.scroll_option.stiffness.superfine"),
                 Component.translatable("cheavysuspension.scroll_option.stiffness.fine"),
                 Component.translatable("cheavysuspension.scroll_option.stiffness.coarse"),
                 Component.translatable("cheavysuspension.scroll_option.stiffness.supercoarse")
@@ -68,19 +88,36 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
             return;
         }
 
-        setValue(toPercent(settings));
+        boolean modeChanged = autoLevel != isAutoRow(settings);
+        autoLevel = isAutoRow(settings);
+        int percent = toPercent(settings);
+        if (modeChanged && percent == value) {
+            blockEntity.setChanged();
+            blockEntity.sendData();
+        }
+
+        setValue(percent);
         playFeedbackSound(this);
     }
 
     @Override
     public ValueSettings getValueSettings() {
-        int row = value <= BOARD_SIZE * step(0) ? 0 : value <= BOARD_SIZE * step(1) ? 1 : 2;
-        return new ValueSettings(row, Math.max(1, Math.round(value / (float) step(row))));
+        if (autoLevel) {
+            return settingsFor(AUTO_ROW);
+        }
+
+        int row = AUTO_ROW + 1;
+        while (row < LAST_ROW && value > BOARD_SIZE * step(row)) {
+            row++;
+        }
+
+        return settingsFor(row);
     }
 
     @Override
     public void write(CompoundTag nbt, HolderLookup.Provider registries, boolean clientPacket) {
         nbt.putInt(NBT_KEY, value);
+        nbt.putBoolean(AUTO_NBT_KEY, autoLevel);
     }
 
     @Override
@@ -93,6 +130,7 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
         }
 
         value = Math.clamp(percent, MIN_PERCENT, MAX_PERCENT);
+        autoLevel = isNewWheel(nbt) || nbt.getBoolean(AUTO_NBT_KEY);
     }
 
     @Override
@@ -105,14 +143,28 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
         return 21;
     }
 
+    private static boolean isNewWheel(CompoundTag nbt) {
+        return !nbt.contains(AUTO_NBT_KEY) && !nbt.contains(NBT_KEY) && !nbt.contains(LEGACY_NBT_KEY);
+    }
+
+    private ValueSettings settingsFor(int row) {
+        return new ValueSettings(row, Math.max(1, Math.round(value / (float) step(row))));
+    }
+
     private MutableComponent formatBoardEntry(ValueSettings settings) {
-        return Component.literal(formatMultiplier(toPercent(settings)));
+        return Component.literal(format(isAutoRow(settings), toPercent(settings)));
+    }
+
+    private static boolean isAutoRow(ValueSettings settings) {
+        return settings.row() == AUTO_ROW;
     }
 
     private static int step(int row) {
         return switch (row) {
-            case 0 -> 25;
-            case 1 -> 100;
+            case AUTO_ROW -> 5;
+            case 1 -> 1;
+            case 2 -> 25;
+            case 3 -> 100;
             default -> 1000;
         };
     }
@@ -121,8 +173,9 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
         return Math.clamp((long) settings.value() * step(settings.row()), MIN_PERCENT, MAX_PERCENT);
     }
 
-    private static String formatMultiplier(int percent) {
-        return BigDecimal.valueOf(percent, 2).stripTrailingZeros().toPlainString() + "×";
+    private static String format(boolean autoLevel, int percent) {
+        String multiplier = BigDecimal.valueOf(percent, 2).stripTrailingZeros().toPlainString() + "×";
+        return autoLevel ? "Auto " + multiplier : multiplier;
     }
 
     private static class DialSlot extends ValueBoxTransform {

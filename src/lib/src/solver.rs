@@ -2,7 +2,7 @@ use glam::DVec3;
 
 use crate::engine::is_usable_mass;
 use crate::sable::MassData;
-use crate::suspension::{DAMPING_RATIO, spring_rate};
+use crate::suspension::{DAMPING_RATIO, auto_spring_rate, spring_rate};
 
 const SOLVER_ITERATIONS: usize = 32;
 const CONVERGED: f64 = 1e-4;
@@ -11,6 +11,7 @@ const CONVERGED: f64 = 1e-4;
 pub struct SolverWheel {
     pub contact: DVec3,
     pub multiplier: f64,
+    pub auto_level: bool,
     pub load_fraction: f64,
     pub compression: f64,
     pub age_in_steps: f64,
@@ -91,8 +92,12 @@ fn constraint_for(mass: &MassData, wheel: &SolverWheel, velocity: &BodyVelocity,
         return None;
     }
 
-    let spring = spring_rate(wheel.multiplier);
     let load = mass.total_mass * wheel.load_fraction;
+    let spring = if wheel.auto_level {
+        auto_spring_rate(wheel.multiplier, load, gravity.length())
+    } else {
+        spring_rate(wheel.multiplier)
+    };
     let damping = 2.0 * DAMPING_RATIO * (spring * load.max(0.0)).sqrt();
     let response = spring * dt + damping;
     if response <= 0.0 {
@@ -122,6 +127,7 @@ mod tests {
         mass: MassData,
         contacts: Vec<DVec3>,
         multipliers: Vec<f64>,
+        auto_level: bool,
         height: f64,
         pitch: f64,
         roll: f64,
@@ -147,6 +153,7 @@ mod tests {
                     inverse_inertia: DMat3::from_diagonal(inertia.recip()),
                 },
                 multipliers: vec![multiplier; contacts.len()],
+                auto_level: false,
                 last_compressions: vec![-1.0; contacts.len()],
                 contacts,
                 height: REST_LENGTH + 0.5,
@@ -172,6 +179,7 @@ mod tests {
                 .map(|(i, &contact)| SolverWheel {
                     contact,
                     multiplier: self.multipliers[i],
+                    auto_level: self.auto_level,
                     load_fraction: 1.0 / self.contacts.len() as f64,
                     compression: if i == 0 { measured[0] } else { self.last_compressions[i] },
                     age_in_steps: if i == 0 { 0.0 } else { 1.0 },
@@ -278,9 +286,38 @@ mod tests {
     }
 
     #[test]
+    fn adding_weight_to_light_vehicle_never_rises() {
+        let mut light = Vehicle::new(200.0, DVec3::new(40.0, 90.0, 90.0), 1.0);
+        let mut heavier = Vehicle::new(1600.0, DVec3::new(320.0, 720.0, 720.0), 1.0);
+        light.run(800);
+        heavier.run(800);
+        assert!(heavier.average_compression() >= light.average_compression() - 0.005);
+    }
+
+    #[test]
+    fn auto_level_sits_at_same_height_for_any_weight() {
+        for (mass, inertia) in [(13.0, DVec3::splat(3.0)), (2012.0, DVec3::new(381.0, 894.0, 872.0)), (8000.0, DVec3::splat(4000.0))] {
+            let mut vehicle = Vehicle::new(mass, inertia, 1.0);
+            vehicle.auto_level = true;
+            vehicle.run(1200);
+            let sag = vehicle.average_compression();
+            assert!((sag - crate::suspension::AUTO_SAG).abs() < 0.01, "mass {mass} sag {sag}");
+        }
+    }
+
+    #[test]
+    fn auto_level_trim_makes_it_firmer() {
+        let mut vehicle = Vehicle::new(2012.0, DVec3::new(381.0, 894.0, 872.0), 2.0);
+        vehicle.auto_level = true;
+        vehicle.run(1200);
+        let sag = vehicle.average_compression();
+        assert!((sag - crate::suspension::AUTO_SAG / 2.0).abs() < 0.01, "sag {sag}");
+    }
+
+    #[test]
     fn airborne_wheels_do_nothing() {
         let vehicle = Vehicle::new(2012.0, DVec3::splat(1000.0), 1.0);
-        let wheels = [SolverWheel { contact: DVec3::ZERO, multiplier: 1.0, load_fraction: 1.0, compression: -0.5, age_in_steps: 0.0 }];
+        let wheels = [SolverWheel { contact: DVec3::ZERO, multiplier: 1.0, auto_level: false, load_fraction: 1.0, compression: -0.5, age_in_steps: 0.0 }];
         let impulses = calculate_impulses(&vehicle.mass, &wheels, &vehicle.velocity, DVec3::new(0.0, -GRAVITY, 0.0), DT).unwrap();
         assert_eq!(impulses, vec![0.0]);
     }

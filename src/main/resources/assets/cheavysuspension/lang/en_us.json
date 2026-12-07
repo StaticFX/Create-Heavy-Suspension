@@ -1,6 +1,24 @@
 {
   "cheavysuspension.scroll_option.stiffness": "Suspension Stiffness",
+  "cheavysuspension.scroll_option.stiffness.auto": "Auto",
+  "cheavysuspension.scroll_option.stiffness.superfine": "0.01×",
   "cheavysuspension.scroll_option.stiffness.fine": "0.25×",
   "cheavysuspension.scroll_option.stiffness.coarse": "1×",
-  "cheavysuspension.scroll_option.stiffness.supercoarse": "10×"
+  "cheavysuspension.scroll_option.stiffness.supercoarse": "10×",
+  "cheavysuspension.ponder.wheel_mount_auto.header": "Automatic Suspension of Wheel Mounts",
+  "cheavysuspension.ponder.wheel_mount_auto.text_1": "Using the value panel, the Stiffness of the Suspension can be configured",
+  "cheavysuspension.ponder.wheel_mount_auto.text_2": "Auto 1×",
+  "cheavysuspension.ponder.wheel_mount_auto.text_3": "By default, Wheel Mounts are set to Auto",
+  "cheavysuspension.ponder.wheel_mount_auto.text_4": "In Auto mode, each Spring adapts to the weight it carries...",
+  "cheavysuspension.ponder.wheel_mount_auto.text_5": "...so the Springs under the extra weight become stiffer than the rest",
+  "cheavysuspension.ponder.wheel_mount_auto.text_6": "This keeps the vehicle level and at the same ride height",
+  "cheavysuspension.ponder.wheel_mount_auto.text_7": "Auto 2×",
+  "cheavysuspension.ponder.wheel_mount_auto.text_8": "A higher value makes all Springs stiffer, raising the vehicle",
+  "cheavysuspension.ponder.wheel_mount_fixed.header": "Fixed Suspension of Wheel Mounts",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_1": "1×",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_2": "Outside of Auto mode, the Springs have a fixed Stiffness",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_3": "Each Spring carries its own share of the weight...",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_4": "...so the side with more weight sinks lower",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_5": "10×",
+  "cheavysuspension.ponder.wheel_mount_fixed.text_6": "Heavier vehicles will need a higher Stiffness value"
 }

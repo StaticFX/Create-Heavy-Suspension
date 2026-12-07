@@ -88,7 +88,7 @@ public class WasmWheelPhysics implements WheelPhysics {
         }
     }
 
-    private static final int SOLVER_VALUES_PER_WHEEL = 7;
+    private static final int SOLVER_VALUES_PER_WHEEL = 8;
     private static final int MOTION_VALUES = 9;
 
     @Override
@@ -148,6 +148,7 @@ public class WasmWheelPhysics implements WheelPhysics {
             values[offset + 4] = wheel.loadFraction();
             values[offset + 5] = wheel.compression();
             values[offset + 6] = wheel.ageInSteps();
+            values[offset + 7] = wheel.autoLevel() ? 1 : 0;
         }
 
         return values;

@@ -4,9 +4,10 @@ use crate::sable::MassData;
 use crate::wheels::Wheel;
 
 // TODO: Make config derived
-pub const BASE_SPRING_RATE: f64 = 25_000.0;
+pub const BASE_SPRING_RATE: f64 = 10_000.0;
 pub const SPRING_STABILITY: f64 = 1.5;
 pub const DAMPING_RATIO: f64 = 0.7;
+pub const AUTO_SAG: f64 = 0.2;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Suspension {
@@ -65,6 +66,10 @@ fn damping_contacts(wheel_count: usize, touching_count: usize) -> f64 {
 
 pub fn spring_rate(multiplier: f64) -> f64 {
     BASE_SPRING_RATE * multiplier
+}
+
+pub fn auto_spring_rate(multiplier: f64, load: f64, gravity: f64) -> f64 {
+    load.max(0.0) * gravity / AUTO_SAG * multiplier
 }
 
 pub fn max_tension(normal_mass: f64, wheel_count: usize, dt: f64) -> f64 {

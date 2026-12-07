@@ -12,7 +12,7 @@ import org.slf4j.Logger;
 public class WasmPhysicsBridge {
     private static final Logger LOGGER = LogUtils.getLogger();
 
-    private static final int ABI_VERSION = 4;
+    private static final int ABI_VERSION = 5;
 
     public static WasmPhysicsBridge INSTACE = load();
 

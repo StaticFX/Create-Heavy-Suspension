@@ -1,10 +1,12 @@
 package de.staticfx.heavysuspension.mixin;
 
 import com.llamalad7.mixinextras.sugar.Local;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.scrollValue.ScrollValueBehaviour;
 import de.staticfx.heavysuspension.PhysicsProvider;
+import de.staticfx.heavysuspension.PonderWheel;
 import de.staticfx.heavysuspension.SuspensionDebug;
 import de.staticfx.heavysuspension.VehicleLoads;
 import de.staticfx.heavysuspension.WheelContact;
@@ -18,6 +20,7 @@ import dev.ryanhcode.sable.physics.config.dimension_physics.DimensionPhysicsData
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.core.Vec3i;
+import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 import org.spongepowered.asm.mixin.Mixin;
@@ -27,18 +30,31 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.List;
 
 
 @Pseudo
 @Mixin(targets = "dev.ryanhcode.offroad.content.blocks.wheel_mount.WheelMountBlockEntity", remap = false)
-public abstract class WheelMountBlockEntityMixin implements WheelContact {
+public abstract class WheelMountBlockEntityMixin implements WheelContact, PonderWheel {
     @Unique
     private static final double DAMPING_RATIO = 0.7;
     @Unique
     private static final double REST_LENGTH = 0.65;
+    @Unique
+    private static final double STANDSTILL_SPEED = 0.5;
+    @Unique
+    private static final double GRIP_STRENGTH = 0.5;
+    @Unique
+    private static final double ANCHOR_PULL = 2.0;
+    @Unique
+    private static final double TICKS_PER_SECOND = 20;
 
+    @Unique
+    private double heavysuspension$heldExtension = Double.NaN;
+    @Unique
+    private double heavysuspension$lastHeldExtension = Double.NaN;
     @Unique
     private double heavysuspension$compression = NOT_IN_RANGE;
     @Unique
@@ -49,6 +65,20 @@ public abstract class WheelMountBlockEntityMixin implements WheelContact {
     private double heavysuspension$offroadImpulse;
     @Unique
     private Vec3 heavysuspension$groundUp = new Vec3(0, 1, 0);
+    @Unique
+    private Vec3 heavysuspension$contactVelocity = Vec3.ZERO;
+    @Unique
+    private Vec3 heavysuspension$lastContact;
+    @Unique
+    private long heavysuspension$lastContactTick;
+    @Unique
+    private Vec3 heavysuspension$anchor;
+    @Unique
+    private Vec3 heavysuspension$anchorOffset = Vec3.ZERO;
+    @Unique
+    private double heavysuspension$load;
+    @Unique
+    private Vec3 heavysuspension$position = Vec3.ZERO;
 
     @Inject(method = "addBehaviours", at = @At("TAIL"))
     private void heavysuspension$replaceStrengthDial(List<BlockEntityBehaviour> behaviours, CallbackInfo ci) {
@@ -61,9 +91,11 @@ public abstract class WheelMountBlockEntityMixin implements WheelContact {
         behaviours.add(new StiffnessBehaviour((SmartBlockEntity) (Object) this));
     }
 
-    @ModifyVariable(method = "sable$physicsTick", at = @At("STORE"), name = "effectiveStrength")
-    private double heavysuspension$tuneToRealMass(double effectiveStrength, @Local(name = "normalMass") double normalMass) {
-        return heavysuspension$isUsableMass(normalMass) ? normalMass : effectiveStrength;
+    @Inject(method = "getLerpedExtension", at = @At("HEAD"), cancellable = true)
+    private void heavysuspension$useHeldExtension(float partialTick, CallbackInfoReturnable<Double> cir) {
+        if (!Double.isNaN(heavysuspension$heldExtension)) {
+            cir.setReturnValue(Mth.lerp(partialTick, heavysuspension$lastHeldExtension, heavysuspension$heldExtension));
+        }
     }
 
     @ModifyVariable(method = "sable$physicsTick", at = @At("STORE"), name = "springStrength")
@@ -115,6 +147,9 @@ public abstract class WheelMountBlockEntityMixin implements WheelContact {
         VehicleLoads loads = VehicleLoads.of(subLevel, self, massData, timeStep, physics);
         BodyMotion motion = heavysuspension$motion(pose, handle, self);
         heavysuspension$groundUp = heavysuspension$groundUp(motion.gravity());
+        heavysuspension$trackContact(pose, self);
+        heavysuspension$load = massData.getMass() * loads.loadFraction(self);
+        heavysuspension$position = new Vec3(pose.position().x(), pose.position().y(), pose.position().z());
 
         double impulse = loads.impulseFor(self, massData, motion, timeStep, physics);
         if (!Double.isFinite(impulse)) {
@@ -129,13 +164,68 @@ public abstract class WheelMountBlockEntityMixin implements WheelContact {
     @ModifyVariable(method = "sable$physicsTick", at = @At(value = "STORE", ordinal = 2), name = "localForce")
     private Vec3 heavysuspension$pushAgainstGravity(Vec3 localForce, @Local(name = "rayHitNormal") Vec3i rayHitNormal) {
         BlockEntity self = (BlockEntity) (Object) this;
-        SuspensionDebug.logWheel(self, heavysuspension$compression, heavysuspension$impulse, heavysuspension$offroadImpulse, rayHitNormal, localForce);
-
         if (!heavysuspension$solved) {
+            SuspensionDebug.logWheel(self, heavysuspension$compression, heavysuspension$impulse, heavysuspension$offroadImpulse, rayHitNormal, localForce, heavysuspension$contactVelocity, Vec3.ZERO, heavysuspension$position);
             return localForce;
         }
 
-        return heavysuspension$groundUp.scale(heavysuspension$impulse);
+        Vec3 grip = heavysuspension$standstillGrip();
+        SuspensionDebug.logWheel(self, heavysuspension$compression, heavysuspension$impulse, heavysuspension$offroadImpulse, rayHitNormal, localForce, heavysuspension$contactVelocity, grip, heavysuspension$position);
+        return heavysuspension$groundUp.scale(heavysuspension$impulse).add(grip);
+    }
+
+    @Unique
+    private void heavysuspension$trackContact(Pose3d pose, BlockEntity self) {
+        long tick = self.getLevel().getGameTime();
+        if (tick == heavysuspension$lastContactTick && heavysuspension$lastContact != null) {
+            return;
+        }
+
+        Vec3 contact = pose.transformPosition(VehicleLoads.contactPoint(self));
+        if (heavysuspension$lastContact != null) {
+            double seconds = (tick - heavysuspension$lastContactTick) / TICKS_PER_SECOND;
+            Vec3 worldVelocity = contact.subtract(heavysuspension$lastContact).scale(1 / seconds);
+            heavysuspension$contactVelocity = pose.transformNormalInverse(worldVelocity);
+        }
+
+        if (heavysuspension$anchor != null) {
+            heavysuspension$anchorOffset = pose.transformNormalInverse(contact.subtract(heavysuspension$anchor));
+        }
+
+        heavysuspension$lastContact = contact;
+        heavysuspension$lastContactTick = tick;
+    }
+
+    @Unique
+    private Vec3 heavysuspension$standstillGrip() {
+        Vec3 sliding = heavysuspension$alongGround(heavysuspension$contactVelocity);
+        boolean driven = ((KineticBlockEntity) (Object) this).getSpeed() != 0;
+        if (heavysuspension$impulse <= 0 || driven || sliding.length() > STANDSTILL_SPEED) {
+            heavysuspension$anchor = null;
+            return Vec3.ZERO;
+        }
+
+        if (heavysuspension$anchor == null) {
+            heavysuspension$anchor = heavysuspension$lastContact;
+            heavysuspension$anchorOffset = Vec3.ZERO;
+        }
+
+        Vec3 offset = heavysuspension$alongGround(heavysuspension$anchorOffset);
+        Vec3 grip = sliding.scale(GRIP_STRENGTH).add(offset.scale(ANCHOR_PULL)).scale(-heavysuspension$load);
+        double limit = heavysuspension$impulse;
+        if (grip.length() <= limit) {
+            return grip;
+        }
+
+        heavysuspension$anchor = heavysuspension$lastContact;
+        heavysuspension$anchorOffset = Vec3.ZERO;
+        return grip.normalize().scale(limit);
+    }
+
+    @Unique
+    private Vec3 heavysuspension$alongGround(Vec3 vector) {
+        Vec3 up = heavysuspension$groundUp;
+        return vector.subtract(up.scale(vector.dot(up)));
     }
 
     @Unique
@@ -169,6 +259,12 @@ public abstract class WheelMountBlockEntityMixin implements WheelContact {
     private double heavysuspension$stiffnessMultiplier() {
         StiffnessBehaviour stiffness = ((SmartBlockEntity) (Object) this).getBehaviour(StiffnessBehaviour.TYPE);
         return stiffness == null ? 1 : stiffness.multiplier();
+    }
+
+    @Override
+    public void heavysuspension$holdExtension(double extension) {
+        heavysuspension$lastHeldExtension = Double.isNaN(heavysuspension$heldExtension) ? extension : heavysuspension$heldExtension;
+        heavysuspension$heldExtension = extension;
     }
 
     @Override

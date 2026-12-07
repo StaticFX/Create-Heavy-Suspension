@@ -5,7 +5,7 @@ use crate::suspension::suspension_for_normal_mass;
 use crate::solver::{calculate_impulses, BodyVelocity, SolverWheel};
 use crate::wheels::{calculate_load, Wheel};
 
-const ABI_VERSION: u32 = 4;
+const ABI_VERSION: u32 = 5;
 const ALIGN: usize = 8;
 
 #[unsafe(no_mangle)]
@@ -91,7 +91,7 @@ fn read_wheels(data: &[f64]) -> Vec<Wheel> {
         .collect()
 }
 
-const SOLVER_VALUES_PER_WHEEL: usize = 7;
+const SOLVER_VALUES_PER_WHEEL: usize = 8;
 const MOTION_VALUES: usize = 9;
 
 #[unsafe(no_mangle)]
@@ -128,6 +128,7 @@ fn read_solver_wheels(data: &[f64]) -> Vec<SolverWheel> {
         .map(|wheel| SolverWheel {
             contact: DVec3::new(wheel[0], wheel[1], wheel[2]),
             multiplier: wheel[3],
+            auto_level: wheel[7] != 0.0,
             load_fraction: wheel[4],
             compression: wheel[5],
             age_in_steps: wheel[6],

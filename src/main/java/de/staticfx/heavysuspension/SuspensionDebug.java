@@ -12,19 +12,26 @@ public final class SuspensionDebug {
     private SuspensionDebug() {
     }
 
-    public static void logWheel(BlockEntity wheel, double compression, double impulse, double offroadImpulse, Vec3i hitNormal, Vec3 offroadDirection) {
+    public static void logWheel(BlockEntity wheel, double compression, double impulse, double offroadImpulse, Vec3i hitNormal, Vec3 offroadDirection, Vec3 contactVelocity, Vec3 grip, Vec3 position) {
         if (!HeavySuspensionConfig.debugLogging() || wheel.getLevel() == null) {
             return;
         }
 
-        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={}",
+        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={}",
                 wheel.getLevel().getGameTime(),
                 wheel.getBlockPos().toShortString(),
                 format(compression),
                 format(impulse),
                 format(offroadImpulse),
                 hitNormal.toShortString(),
-                String.format("%.2f, %.2f, %.2f", offroadDirection.x, offroadDirection.y, offroadDirection.z));
+                vector(offroadDirection),
+                vector(contactVelocity),
+                vector(grip),
+                vector(position));
+    }
+
+    private static String vector(Vec3 vector) {
+        return String.format("%.3f, %.3f, %.3f", vector.x, vector.y, vector.z);
     }
 
     private static String format(double value) {
