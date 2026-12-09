@@ -1,8 +1,9 @@
-package de.staticfx.heavysuspension.behaviors;
+package de.staticfx.heavysuspension.content;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BehaviourType;
+import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueBoxTransform;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsBoard;
 import com.simibubi.create.foundation.blockEntity.behaviour.ValueSettingsFormatter;
@@ -54,6 +55,16 @@ public class StiffnessBehaviour extends ScrollValueBehaviour {
 
     public boolean autoLevel() {
         return autoLevel;
+    }
+
+    public static void replaceOffroadDial(List<BlockEntityBehaviour> behaviours, SmartBlockEntity wheel) {
+        for (BlockEntityBehaviour behaviour : behaviours) {
+            if (behaviour.getType() == ScrollValueBehaviour.TYPE && behaviour instanceof ScrollValueBehaviour offroadDial) {
+                offroadDial.onlyActiveWhen(() -> false);
+            }
+        }
+
+        behaviours.add(new StiffnessBehaviour(wheel));
     }
 
     public static double multiplierOf(BlockEntity wheel) {

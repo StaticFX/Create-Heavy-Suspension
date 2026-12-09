@@ -1,0 +1,33 @@
+package de.staticfx.heavysuspension.vehicle;
+
+import dev.ryanhcode.sable.api.physics.mass.MassData;
+import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3d;
+import org.joml.Vector3dc;
+
+public final class BodyResponse {
+    private static final double STABLE_SHARE = 0.5;
+
+    private BodyResponse() {
+    }
+
+    public static double maxStableDamping(MassData massData, Vec3 contact, Vec3 direction, int wheelCount) {
+        return STABLE_SHARE / wheelCount * effectiveMass(massData, contact, direction);
+    }
+
+    public static double effectiveMass(MassData massData, Vec3 contact, Vec3 direction) {
+        if (massData == null || direction.lengthSqr() == 0) {
+            return Double.NaN;
+        }
+
+        return 1 / (massData.getInverseMass() + turnResponse(massData, contact, direction.normalize()));
+    }
+
+    public static double turnResponse(MassData massData, Vec3 contact, Vec3 along) {
+        Vector3dc centerOfMass = massData.getCenterOfMass();
+        Vec3 lever = contact.subtract(centerOfMass.x(), centerOfMass.y(), centerOfMass.z());
+        Vector3d arm = new Vector3d(lever.x, lever.y, lever.z).cross(along.x, along.y, along.z);
+        Vector3d turn = massData.getInverseInertiaTensor().transform(arm, new Vector3d());
+        return arm.dot(turn);
+    }
+}

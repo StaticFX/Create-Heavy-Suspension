@@ -1,4 +1,4 @@
-package de.staticfx.heavysuspension;
+package de.staticfx.heavysuspension.physics;
 
 import com.dylibso.chicory.runtime.ExportFunction;
 import com.dylibso.chicory.runtime.Instance;

@@ -1,6 +1,8 @@
-package de.staticfx.heavysuspension;
+package de.staticfx.heavysuspension.debug;
 
 import com.mojang.logging.LogUtils;
+import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
+import de.staticfx.heavysuspension.wheel.Suspension;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.phys.Vec3;
@@ -12,22 +14,24 @@ public final class SuspensionDebug {
     private SuspensionDebug() {
     }
 
-    public static void logWheel(BlockEntity wheel, double compression, double impulse, double offroadImpulse, Vec3i hitNormal, Vec3 offroadDirection, Vec3 contactVelocity, Vec3 grip, Vec3 position) {
+    public static void logWheel(BlockEntity wheel, Suspension suspension, Vec3 contactVelocity, Vec3i hitNormal, Vec3 offroadForce, Vec3 grip) {
         if (!HeavySuspensionConfig.debugLogging() || wheel.getLevel() == null) {
             return;
         }
 
-        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={}",
+        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={} mass={} bodyVelocity={}",
                 wheel.getLevel().getGameTime(),
                 wheel.getBlockPos().toShortString(),
-                format(compression),
-                format(impulse),
-                format(offroadImpulse),
+                format(suspension.compression()),
+                format(suspension.impulse()),
+                format(suspension.offroadImpulse()),
                 hitNormal.toShortString(),
-                vector(offroadDirection),
+                vector(offroadForce),
                 vector(contactVelocity),
                 vector(grip),
-                vector(position));
+                vector(suspension.position()),
+                format(suspension.mass()),
+                vector(suspension.bodyVelocity()));
     }
 
     private static String vector(Vec3 vector) {

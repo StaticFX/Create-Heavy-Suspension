@@ -4,6 +4,7 @@
   "package": "de.staticfx.heavysuspension.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": [
+    "KineticBlockEntityMixin",
     "WheelMountBlockEntityMixin"
   ],
   "injectors": {

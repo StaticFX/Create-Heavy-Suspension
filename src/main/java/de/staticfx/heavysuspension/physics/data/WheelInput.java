@@ -1,4 +1,4 @@
-package de.staticfx.heavysuspension.data;
+package de.staticfx.heavysuspension.physics.data;
 
 public record WheelInput(
         double totalMass,

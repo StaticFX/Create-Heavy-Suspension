@@ -1,7 +1,7 @@
 package de.staticfx.heavysuspension.ponder;
 
 import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
-import de.staticfx.heavysuspension.PonderWheel;
+import de.staticfx.heavysuspension.wheel.HeavyWheelHolder;
 import net.createmod.catnip.math.Pointing;
 import net.createmod.ponder.api.PonderPalette;
 import net.createmod.ponder.api.element.ElementLink;
@@ -315,8 +315,8 @@ public class WheelMountScenes {
         private void holdWheels(List<BlockPos> wheels, double extension) {
             scene.addInstruction(ponder -> {
                 for (BlockPos pos : wheels) {
-                    if (ponder.getWorld().getBlockEntity(pos) instanceof PonderWheel wheel) {
-                        wheel.heavysuspension$holdExtension(extension);
+                    if (ponder.getWorld().getBlockEntity(pos) instanceof HeavyWheelHolder wheel) {
+                        wheel.heavysuspension$wheel().heldExtension().hold(extension);
                     }
                 }
             });

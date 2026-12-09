@@ -1,8 +1,8 @@
-package de.staticfx.heavysuspension;
+package de.staticfx.heavysuspension.physics;
 
 import com.dylibso.chicory.runtime.ExportFunction;
 import com.dylibso.chicory.wasm.types.Value;
-import de.staticfx.heavysuspension.data.*;
+import de.staticfx.heavysuspension.physics.data.*;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3dc;

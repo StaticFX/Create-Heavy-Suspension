@@ -1,5 +1,7 @@
 package de.staticfx.heavysuspension;
 
+import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
+import de.staticfx.heavysuspension.physics.PhysicsProvider;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
@@ -12,6 +14,7 @@ public class HeavySuspension {
     public HeavySuspension(ModContainer container) throws ClassNotFoundException {
         Class.forName(WHEEL_MOUNT, false, HeavySuspension.class.getClassLoader());
         container.registerConfig(ModConfig.Type.COMMON, HeavySuspensionConfig.SPEC);
+        container.registerConfig(ModConfig.Type.SERVER, HeavySuspensionConfig.SERVER_SPEC);
         PhysicsProvider.loadProvider();
     }
 }

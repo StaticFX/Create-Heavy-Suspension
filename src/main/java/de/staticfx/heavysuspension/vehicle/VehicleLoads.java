@@ -1,13 +1,17 @@
-package de.staticfx.heavysuspension;
+package de.staticfx.heavysuspension.vehicle;
 
-import de.staticfx.heavysuspension.behaviors.StiffnessBehaviour;
-import de.staticfx.heavysuspension.data.BodyMotion;
-import de.staticfx.heavysuspension.data.MassProperties;
-import de.staticfx.heavysuspension.data.SolverWheel;
-import de.staticfx.heavysuspension.data.VehicleInput;
-import de.staticfx.heavysuspension.data.VehicleLoadDistribution;
-import de.staticfx.heavysuspension.data.VehicleSolveInput;
-import de.staticfx.heavysuspension.data.Wheel;
+import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import de.staticfx.heavysuspension.content.StiffnessBehaviour;
+import de.staticfx.heavysuspension.physics.WheelPhysics;
+import de.staticfx.heavysuspension.physics.data.BodyMotion;
+import de.staticfx.heavysuspension.physics.data.MassProperties;
+import de.staticfx.heavysuspension.physics.data.SolverWheel;
+import de.staticfx.heavysuspension.physics.data.VehicleInput;
+import de.staticfx.heavysuspension.physics.data.VehicleLoadDistribution;
+import de.staticfx.heavysuspension.physics.data.VehicleSolveInput;
+import de.staticfx.heavysuspension.physics.data.Wheel;
+import de.staticfx.heavysuspension.wheel.HeavyWheelHolder;
+import de.staticfx.heavysuspension.wheel.Suspension;
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
 import dev.ryanhcode.sable.sublevel.ServerSubLevel;
@@ -34,6 +38,13 @@ public final class VehicleLoads {
 
     private double[] impulses;
     private boolean[] measured;
+    private MassData stepMass;
+    private MassSnapshot engineMass;
+    private long engineMassTick;
+    private double drivePush;
+    private double driveRolling;
+    private double lastDrivePush;
+    private double lastDriveRolling;
 
     private VehicleLoads(long tick, List<BlockEntity> wheels, List<Vec3> contacts, VehicleLoadDistribution distribution) {
         this.tick = tick;
@@ -50,6 +61,12 @@ public final class VehicleLoads {
         }
 
         VehicleLoads loads = compute(subLevel, wheel.getClass(), massData, timeStep, physics, tick);
+        if (cached != null) {
+            loads.engineMass = cached.engineMass;
+            loads.engineMassTick = cached.engineMassTick;
+            loads.lastDrivePush = cached.drivePush;
+            loads.lastDriveRolling = cached.driveRolling;
+        }
         CACHE.put(subLevel, loads);
         return loads;
     }
@@ -58,25 +75,62 @@ public final class VehicleLoads {
         return Math.max(1, wheels.size());
     }
 
+    public synchronized void recordDrive(double push, double rolling) {
+        drivePush += Math.abs(push);
+        driveRolling += rolling;
+    }
+
+    public synchronized double cruiseSpeed() {
+        return lastDriveRolling > 0 ? lastDrivePush / lastDriveRolling : Double.NaN;
+    }
+
+    public boolean anyDriven() {
+        for (BlockEntity wheel : wheels) {
+            if (wheel instanceof KineticBlockEntity kinetic && kinetic.getSpeed() != 0) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public double loadFraction(BlockEntity wheel) {
         int index = wheels.indexOf(wheel);
         return index < 0 ? 1.0 / wheelCount() : distribution.loadFractions()[index];
     }
 
-    public synchronized double impulseFor(BlockEntity wheel, MassData massData, BodyMotion motion, double timeStep, WheelPhysics physics) {
+    public synchronized MassData massFor(BlockEntity wheel, MassData current) {
         int index = wheels.indexOf(wheel);
         if (index < 0) {
-            return Double.NaN;
+            return current;
         }
 
         if (measured == null || measured[index]) {
-            measured = new boolean[wheels.size()];
-            impulses = null;
+            startStep(current);
+        }
+
+        return stepMass;
+    }
+
+    private void startStep(MassData current) {
+        measured = new boolean[wheels.size()];
+        impulses = null;
+
+        MassSnapshot now = MassSnapshot.of(current);
+        boolean engineMassIsRecent = engineMass != null && tick - engineMassTick <= 1;
+        stepMass = engineMassIsRecent ? engineMass : now;
+        engineMass = now;
+        engineMassTick = tick;
+    }
+
+    public synchronized double impulseFor(BlockEntity wheel, BodyMotion motion, double timeStep, WheelPhysics physics) {
+        int index = wheels.indexOf(wheel);
+        if (index < 0 || measured == null) {
+            return Double.NaN;
         }
 
         measured[index] = true;
         if (impulses == null || disagreesWithSolve(index)) {
-            impulses = physics.solveVehicle(solveInput(massData, motion, timeStep)).orElse(null);
+            impulses = physics.solveVehicle(solveInput(stepMass, motion, timeStep)).orElse(null);
         }
 
         return impulses == null ? Double.NaN : impulses[index];
@@ -105,7 +159,7 @@ public final class VehicleLoads {
     }
 
     private static double compressionOf(BlockEntity wheel) {
-        return wheel instanceof WheelContact contact ? contact.heavysuspension$compression() : WheelContact.NOT_IN_RANGE;
+        return wheel instanceof HeavyWheelHolder holder ? holder.heavysuspension$wheel().suspension().compression() : Suspension.NOT_IN_RANGE;
     }
 
     private static VehicleLoads compute(ServerSubLevel subLevel, Class<?> wheelType, MassData massData, double timeStep, WheelPhysics physics, long tick) {

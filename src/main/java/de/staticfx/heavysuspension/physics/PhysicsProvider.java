@@ -1,4 +1,4 @@
-package de.staticfx.heavysuspension;
+package de.staticfx.heavysuspension.physics;
 
 import com.mojang.logging.LogUtils;
 import org.slf4j.Logger;
