@@ -3,6 +3,7 @@ package de.staticfx.heavysuspension.wheel;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
 import de.staticfx.heavysuspension.debug.SuspensionDebug;
+import de.staticfx.heavysuspension.debug.TerrainRays;
 import de.staticfx.heavysuspension.physics.PhysicsProvider;
 import de.staticfx.heavysuspension.physics.WheelPhysics;
 import dev.ryanhcode.sable.api.physics.handle.RigidBodyHandle;
@@ -14,22 +15,27 @@ import net.minecraft.world.phys.Vec3;
 
 public final class HeavyWheel {
     private final KineticBlockEntity wheel;
+    private final Tires tires;
     private final Suspension suspension;
     private final ParkingGrip parkingGrip;
     private final DriveStress stress;
     private final Drive drive;
     private final SideGrip sideGrip;
     private final HeldExtension heldExtension = new HeldExtension();
+    private final WheelReadout readout;
+    private final TerrainRays rays = new TerrainRays();
     private double driveImpulse;
     private double surfaceBraking;
 
     public HeavyWheel(KineticBlockEntity wheel) {
         this.wheel = wheel;
-        this.suspension = new Suspension(wheel);
+        this.tires = new Tires(wheel);
+        this.suspension = new Suspension(wheel, tires);
         this.parkingGrip = new ParkingGrip(wheel, suspension);
         this.stress = new DriveStress(wheel);
         this.drive = new Drive(suspension, stress);
         this.sideGrip = new SideGrip(suspension);
+        this.readout = new WheelReadout(wheel, suspension);
     }
 
     public double solveSuspension(double springForce, double springLength, double distance, float radius,
@@ -48,12 +54,12 @@ public final class HeavyWheel {
 
     public Vec3 groundForce(Vec3 offroadForce, Vec3i hitNormal) {
         if (!suspension.solved()) {
-            SuspensionDebug.logWheel(wheel, suspension, parkingGrip.contactVelocity(), hitNormal, offroadForce, Vec3.ZERO);
+            SuspensionDebug.logWheel(wheel, suspension, stress, parkingGrip.contactVelocity(), hitNormal, offroadForce, Vec3.ZERO);
             return offroadForce;
         }
 
         Vec3 grip = parkingGrip.force();
-        SuspensionDebug.logWheel(wheel, suspension, parkingGrip.contactVelocity(), hitNormal, offroadForce, grip);
+        SuspensionDebug.logWheel(wheel, suspension, stress, parkingGrip.contactVelocity(), hitNormal, offroadForce, grip);
         return suspension.groundUp().scale(suspension.impulse()).add(grip);
     }
 
@@ -71,6 +77,7 @@ public final class HeavyWheel {
         double grip = sideGrip.impulse(offroadImpulse, side, strengthMul, timeStep);
         double impulse = HeavySuspensionConfig.heavyDrive() && suspension.solved() ? clamp(grip, remainingGrip(driveImpulse)) : grip;
         suspension.recordGroundPush(side.scale(impulse));
+        readout.record();
         return impulse;
     }
 
@@ -87,8 +94,20 @@ public final class HeavyWheel {
         return suspension;
     }
 
+    public Tires tires() {
+        return tires;
+    }
+
     public DriveStress stress() {
         return stress;
+    }
+
+    public TerrainRays rays() {
+        return rays;
+    }
+
+    public WheelReadout readout() {
+        return readout;
     }
 
     public HeldExtension heldExtension() {

@@ -16,11 +16,12 @@ import org.joml.Vector3d;
 public final class Suspension {
     public static final double NOT_IN_RANGE = -1;
     private static final double DAMPING_RATIO = 0.7;
-    private static final double REST_LENGTH = 0.65;
+    static final double REST_LENGTH = 0.65;
     private static final double TIRE_FRICTION = 0.8;
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
     private final SmartBlockEntity wheel;
+    private final Tires tires;
 
     private double compression = NOT_IN_RANGE;
     private boolean solved;
@@ -37,8 +38,9 @@ public final class Suspension {
     private Vec3 localVelocity = Vec3.ZERO;
     private Vec3 position = Vec3.ZERO;
 
-    Suspension(SmartBlockEntity wheel) {
+    Suspension(SmartBlockEntity wheel, Tires tires) {
         this.wheel = wheel;
+        this.tires = tires;
     }
 
     public double stiffen(double springStrength, double normalMass, double timeStep) {
@@ -101,7 +103,7 @@ public final class Suspension {
     }
 
     public double tireGrip(double surfaceBraking) {
-        return Math.max(0, TIRE_FRICTION * surfaceBraking * impulse);
+        return Math.max(0, TIRE_FRICTION * tires.gripMultiplier() * surfaceBraking * impulse);
     }
 
     public Vec3 alongGround(Vec3 vector) {

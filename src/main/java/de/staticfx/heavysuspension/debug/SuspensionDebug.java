@@ -2,6 +2,7 @@ package de.staticfx.heavysuspension.debug;
 
 import com.mojang.logging.LogUtils;
 import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
+import de.staticfx.heavysuspension.wheel.DriveStress;
 import de.staticfx.heavysuspension.wheel.Suspension;
 import net.minecraft.core.Vec3i;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -14,12 +15,12 @@ public final class SuspensionDebug {
     private SuspensionDebug() {
     }
 
-    public static void logWheel(BlockEntity wheel, Suspension suspension, Vec3 contactVelocity, Vec3i hitNormal, Vec3 offroadForce, Vec3 grip) {
+    public static void logWheel(BlockEntity wheel, Suspension suspension, DriveStress stress, Vec3 contactVelocity, Vec3i hitNormal, Vec3 offroadForce, Vec3 grip) {
         if (!HeavySuspensionConfig.debugLogging() || wheel.getLevel() == null) {
             return;
         }
 
-        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={} mass={} bodyVelocity={} localVelocity={}",
+        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={} mass={} bodyVelocity={} localVelocity={} effort={} stressFactor={}",
                 wheel.getLevel().getGameTime(),
                 wheel.getBlockPos().toShortString(),
                 format(suspension.compression()),
@@ -32,7 +33,9 @@ public final class SuspensionDebug {
                 vector(suspension.position()),
                 format(suspension.mass()),
                 vector(suspension.bodyVelocity()),
-                vector(suspension.localVelocity()));
+                vector(suspension.localVelocity()),
+                format(stress.lastEffort()),
+                format(stress.stressFactor()));
     }
 
     private static String vector(Vec3 vector) {

@@ -16,6 +16,8 @@ public class HeavySuspensionPonderPlugin implements PonderPlugin {
     @Override
     public void registerScenes(PonderSceneRegistrationHelper<ResourceLocation> helper) {
         helper.forComponents(WHEEL_MOUNT)
+                .addStoryBoard("wheel_mount/auto", WheelMountScenes::stacking)
+                .addStoryBoard("wheel_mount/ride_height", WheelMountScenes::rideHeight)
                 .addStoryBoard("wheel_mount/auto", WheelMountScenes::auto)
                 .addStoryBoard("wheel_mount/auto", WheelMountScenes::fixed);
     }

@@ -5,7 +5,11 @@
   "compatibilityLevel": "JAVA_21",
   "mixins": [
     "KineticBlockEntityMixin",
-    "WheelMountBlockEntityMixin"
+    "WheelMountBlockEntityMixin",
+    "WheelMountBlockMixin"
+  ],
+  "client": [
+    "client.WheelMountRendererMixin"
   ],
   "injectors": {
     "defaultRequire": 1

@@ -13,9 +13,13 @@ import net.createmod.ponder.api.scene.SceneBuildingUtil;
 import net.createmod.ponder.api.scene.Selection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public class WheelMountScenes {
@@ -25,6 +29,7 @@ public class WheelMountScenes {
     private static final int ROAD_LENGTH = 48;
     private static final int ROAD_CYCLE = 400;
     private static final float WHEEL_RPM = 23.7f;
+    private static final ResourceLocation TIRE = ResourceLocation.fromNamespaceAndPath("offroad", "tire");
 
     public static void auto(SceneBuilder builder, SceneBuildingUtil util) {
         CreateSceneBuilder scene = new CreateSceneBuilder(builder);
@@ -160,6 +165,212 @@ public class WheelMountScenes {
         ride.idle(120);
     }
 
+    public static void stacking(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("wheel_mount_stacking", "Stacking Tires on Wheel Mounts");
+        Ride ride = Ride.setUp(scene, util, 0.45);
+        ItemStack tire = BuiltInRegistries.ITEM.get(TIRE).getDefaultInstance();
+
+        scene.overlay().showText(90)
+                .text("Wheel Mounts can hold more than one Tire")
+                .attachKeyFrame()
+                .pointAt(ride.onBody(ride.frontWheel))
+                .placeNearTarget();
+        ride.idle(110);
+
+        scene.overlay().showControls(ride.onBody(ride.frontWheel), Pointing.DOWN, 40).rightClick().withItem(tire);
+        ride.idle(10);
+        ride.setTires(ride.frontLeft, 2);
+        scene.overlay().showText(90)
+                .text("Right-click with the same Tire to stack another one")
+                .pointAt(ride.onBody(ride.frontWheel))
+                .placeNearTarget();
+        ride.idle(110);
+
+        scene.overlay().showControls(ride.onBody(ride.frontWheel), Pointing.DOWN, 40).rightClick().withItem(tire);
+        ride.idle(10);
+        ride.setTires(ride.frontLeft, 3);
+        scene.overlay().showText(90)
+                .text("By default, up to 3 Tires fit on one Wheel Mount")
+                .colored(PonderPalette.INPUT)
+                .pointAt(ride.onBody(ride.frontWheel))
+                .placeNearTarget();
+        ride.idle(110);
+
+        ride.setTires(ride.allWheels(), 3);
+        ride.startDriving();
+        ride.idle(30);
+        ride.load();
+        ride.idle(10);
+        ride.moveTo(0.4, 0.42, 20);
+        ride.idle(30);
+
+        scene.overlay().chaseBoundingBoxOutline(PonderPalette.GREEN, ride, ride.frontWheels(), 110);
+        scene.overlay().showText(110)
+                .text("Each extra Tire spreads the weight over more rubber, giving the wheel more Grip")
+                .attachKeyFrame()
+                .colored(PonderPalette.GREEN)
+                .pointAt(ride.onBody(ride.frontWheel))
+                .placeNearTarget();
+        ride.idle(130);
+
+        scene.overlay().showText(110)
+                .text("Two Tires grip about 15%% better, three about 25%%, so heavy vehicles slide less")
+                .pointAt(ride.onBody(ride.loadPoint))
+                .placeNearTarget();
+        ride.idle(130);
+
+        scene.overlay().showControls(ride.onBody(ride.frontWheel), Pointing.DOWN, 40).rightClick().whileSneaking();
+        ride.idle(10);
+        ride.setTires(ride.frontLeft, 2);
+        scene.overlay().showText(100)
+                .text("Sneak and right-click with an empty hand to take a Tire off")
+                .attachKeyFrame()
+                .pointAt(ride.onBody(ride.frontWheel))
+                .placeNearTarget();
+        scene.markAsFinished();
+        ride.idle(120);
+    }
+
+    public static void rideHeight(SceneBuilder builder, SceneBuildingUtil util) {
+        CreateSceneBuilder scene = new CreateSceneBuilder(builder);
+        scene.title("wheel_mount_ride_height", "Air Suspension on Wheel Mounts");
+        scene.configureBasePlate(0, 0, 5);
+        scene.world().showSection(util.select().layer(0), Direction.UP);
+        scene.idle(10);
+
+        SingleMount mount = new SingleMount(scene, util, 0.45);
+        scene.rotateCameraY(-40);
+        mount.idle(30);
+
+        scene.overlay().showText(90)
+                .text("Wheel Mounts in Auto mode can work as an Air Suspension")
+                .attachKeyFrame()
+                .pointAt(mount.on(mount.wheel))
+                .placeNearTarget();
+        mount.idle(110);
+
+        mount.attachLink();
+        mount.idle(15);
+        scene.overlay().showText(100)
+                .text("Place a Redstone source like a Redstone Link below the Wheel Mount")
+                .attachKeyFrame()
+                .pointAt(mount.on(mount.link))
+                .placeNearTarget();
+        mount.idle(120);
+
+        mount.moveTo(0.05, 30);
+        mount.idle(40);
+        scene.overlay().showText(70)
+                .text("Signal 0")
+                .colored(PonderPalette.INPUT)
+                .pointAt(mount.on(mount.link))
+                .placeNearTarget();
+        mount.idle(15);
+        scene.overlay().showText(90)
+                .text("Without a signal, the vehicle sits at its lowest height")
+                .pointAt(mount.on(mount.top))
+                .placeNearTarget();
+        mount.idle(110);
+
+        mount.moveTo(0.6, 40);
+        mount.idle(50);
+        scene.overlay().showText(70)
+                .text("Signal 15")
+                .colored(PonderPalette.INPUT)
+                .pointAt(mount.on(mount.link))
+                .placeNearTarget();
+        mount.idle(15);
+        scene.overlay().showText(90)
+                .text("A stronger signal raises it, up to its highest height at 15")
+                .pointAt(mount.on(mount.top))
+                .placeNearTarget();
+        mount.idle(110);
+
+        mount.moveTo(0.35, 30);
+        mount.idle(40);
+        scene.overlay().showText(100)
+                .text("The height stays the same no matter how much weight is loaded")
+                .attachKeyFrame()
+                .colored(PonderPalette.GREEN)
+                .pointAt(mount.on(mount.top))
+                .placeNearTarget();
+        mount.idle(120);
+
+        scene.overlay().showText(100)
+                .text("Without a Redstone source below, the Wheel Mount rides at its normal height")
+                .pointAt(mount.on(mount.wheel))
+                .placeNearTarget();
+        scene.markAsFinished();
+        mount.idle(120);
+    }
+
+    private static class SingleMount {
+        private static final BlockPos MOUNT = new BlockPos(2, 2, 1);
+        private static final BlockPos LINK = new BlockPos(2, 1, 1);
+
+        private final CreateSceneBuilder scene;
+        private final SceneBuildingUtil util;
+        private final ElementLink<WorldSectionElement> body;
+        private final Vec3 wheel;
+        private final Vec3 link;
+        private final Vec3 top;
+        private ElementLink<WorldSectionElement> linkSection;
+        private double extension;
+        private double from;
+        private double to;
+        private int moveTicks;
+        private int moveDuration;
+
+        SingleMount(CreateSceneBuilder scene, SceneBuildingUtil util, double extension) {
+            this.scene = scene;
+            this.util = util;
+            this.extension = from = to = extension;
+            body = scene.world().showIndependentSection(util.select().position(MOUNT), Direction.DOWN);
+            scene.world().moveSection(body, new Vec3(0, Ride.offset(extension), 0), 0);
+            wheel = util.vector().centerOf(2, 2, 2);
+            link = util.vector().centerOf(LINK);
+            top = util.vector().topOf(MOUNT);
+        }
+
+        Vec3 on(Vec3 point) {
+            return point.add(0, Ride.offset(to), 0);
+        }
+
+        void attachLink() {
+            linkSection = scene.world().showIndependentSection(util.select().position(LINK), Direction.DOWN);
+            scene.world().moveSection(linkSection, new Vec3(0, Ride.offset(to), 0), 0);
+        }
+
+        void moveTo(double target, int duration) {
+            Vec3 lift = new Vec3(0, Ride.offset(target) - Ride.offset(to), 0);
+            scene.world().moveSection(body, lift, duration);
+            if (linkSection != null) {
+                scene.world().moveSection(linkSection, lift, duration);
+            }
+            from = to;
+            to = target;
+            moveTicks = 0;
+            moveDuration = duration;
+        }
+
+        void idle(int ticks) {
+            for (int i = 0; i < ticks; i++) {
+                if (moveTicks < moveDuration) {
+                    moveTicks++;
+                    extension = from + (to - from) * moveTicks / (double) moveDuration;
+                }
+                double held = extension;
+                scene.addInstruction(ponder -> {
+                    if (ponder.getWorld().getBlockEntity(MOUNT) instanceof HeavyWheelHolder holder) {
+                        holder.heavysuspension$wheel().heldExtension().hold(held);
+                    }
+                });
+                scene.idle(1);
+            }
+        }
+    }
+
     private static class Ride {
         private final CreateSceneBuilder scene;
         private final SceneBuildingUtil util;
@@ -170,10 +381,11 @@ public class WheelMountScenes {
         private final Selection plate;
         private final List<BlockPos> front = List.of(new BlockPos(20, 2, 2), new BlockPos(20, 2, 6));
         private final List<BlockPos> rear = List.of(new BlockPos(23, 2, 2), new BlockPos(23, 2, 6));
+        private final List<BlockPos> frontLeft = List.of(new BlockPos(20, 2, 2));
         private final Vec3 dialPoint;
         private final Vec3 loadPoint;
         private final Vec3 frontWheel;
-        private ElementLink<WorldSectionElement> weights;
+        private final List<ElementLink<WorldSectionElement>> attached = new ArrayList<>();
         private ElementLink<WorldSectionElement> leadingGround;
         private ElementLink<WorldSectionElement> trailingGround;
         private int ticksIntoCycle;
@@ -229,6 +441,20 @@ public class WheelMountScenes {
             return new AABB(20, 1, 0.5, 21, 3, 7.5).move(0, heightAt(20.5, toFront, toRear), 0);
         }
 
+        List<BlockPos> allWheels() {
+            return List.of(front.get(0), front.get(1), rear.get(0), rear.get(1));
+        }
+
+        void setTires(List<BlockPos> wheels, int count) {
+            scene.addInstruction(ponder -> {
+                for (BlockPos pos : wheels) {
+                    if (ponder.getWorld().getBlockEntity(pos) instanceof HeavyWheelHolder wheel) {
+                        wheel.heavysuspension$wheel().tires().preview(count);
+                    }
+                }
+            });
+        }
+
         void clickDial() {
             scene.overlay().showControls(dial(), Pointing.DOWN, 40).rightClick();
             idle(10);
@@ -248,10 +474,15 @@ public class WheelMountScenes {
         }
 
         void load() {
-            weights = scene.world().showIndependentSection(util.select().fromTo(20, 3, 3, 20, 3, 5), Direction.DOWN);
-            scene.world().configureCenterOfRotation(weights, BODY_CENTER);
-            scene.world().moveSection(weights, new Vec3(0, average(toFront, toRear), 0), 0);
-            scene.world().rotateSection(weights, 0, 0, pitch(toFront, toRear), 0);
+            attach(util.select().fromTo(20, 3, 3, 20, 3, 5));
+        }
+
+        void attach(Selection blocks) {
+            ElementLink<WorldSectionElement> section = scene.world().showIndependentSection(blocks, Direction.DOWN);
+            scene.world().configureCenterOfRotation(section, BODY_CENTER);
+            scene.world().moveSection(section, new Vec3(0, average(toFront, toRear), 0), 0);
+            scene.world().rotateSection(section, 0, 0, pitch(toFront, toRear), 0);
+            attached.add(section);
         }
 
         void moveTo(double frontExtension, double rearExtension, int duration) {
@@ -261,9 +492,9 @@ public class WheelMountScenes {
             scene.world().moveSection(car, lift, duration);
             scene.world().rotateSection(car, 0, 0, tilt, duration);
             scene.special().moveParrot(parrot, parrotShift, duration);
-            if (weights != null) {
-                scene.world().moveSection(weights, lift, duration);
-                scene.world().rotateSection(weights, 0, 0, tilt, duration);
+            for (ElementLink<WorldSectionElement> section : attached) {
+                scene.world().moveSection(section, lift, duration);
+                scene.world().rotateSection(section, 0, 0, tilt, duration);
             }
 
             fromFront = toFront;
@@ -335,7 +566,7 @@ public class WheelMountScenes {
             return Math.toDegrees(Math.asin((offset(rearExtension) - offset(frontExtension)) / AXLE_DISTANCE));
         }
 
-        private static double offset(double extension) {
+        static double offset(double extension) {
             return extension - TIRE_DROP;
         }
     }

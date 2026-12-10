@@ -6,7 +6,9 @@ public final class HeavySuspensionConfig {
     private static final double DEFAULT_DRIVE_REFERENCE_LOAD = 50;
     private static final WeightScaling DEFAULT_DRIVE_STRESS_SCALING = WeightScaling.SQUARE_ROOT;
     private static final WeightScaling DEFAULT_BRAKE_SCALING = WeightScaling.LINEAR;
+    private static final double DEFAULT_DRIVE_FORCE_EXPONENT = 0.75;
     private static final double DEFAULT_ADAPTIVE_STRESS_RESPONSE = 0.5;
+    private static final int DEFAULT_MAX_TIRES = 3;
 
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
@@ -31,6 +33,12 @@ public final class HeavySuspensionConfig {
             .comment("How the stress cost grows with the extra weight")
             .defineEnum("driveStressScaling", DEFAULT_DRIVE_STRESS_SCALING);
 
+    public static final ModConfigSpec.DoubleValue DRIVE_FORCE_EXPONENT = SERVER_BUILDER
+            .comment("How fast the pushing force of a wheel grows with the extra weight",
+                    "1 lets every vehicle accelerate equally fast, 0.5 grows like the stress cost, 0 never grows.",
+                    "Lower values make heavy vehicles accelerate slower. The top speed stays the same.")
+            .defineInRange("driveForceExponent", DEFAULT_DRIVE_FORCE_EXPONENT, 0, 1);
+
     public static final ModConfigSpec.BooleanValue ADAPTIVE_STRESS = SERVER_BUILDER
             .comment("Wheels only cost the extra stress when they need it, such as when accelerating or climbing")
             .define("adaptiveStress", true);
@@ -42,6 +50,10 @@ public final class HeavySuspensionConfig {
     public static final ModConfigSpec.EnumValue<WeightScaling> BRAKE_SCALING = SERVER_BUILDER
             .comment("How the brake strength grows with the extra weight")
             .defineEnum("brakeScaling", DEFAULT_BRAKE_SCALING);
+
+    public static final ModConfigSpec.IntValue MAX_TIRES = SERVER_BUILDER
+            .comment("How many tires can be stacked side by side on one Wheel Mount")
+            .defineInRange("maxTiresPerMount", DEFAULT_MAX_TIRES, 1, 8);
 
     public static final ModConfigSpec SERVER_SPEC = SERVER_BUILDER.build();
 
@@ -64,6 +76,11 @@ public final class HeavySuspensionConfig {
         return !SERVER_SPEC.isLoaded() || HEAVY_DRIVE.get();
     }
 
+    public static double driveForceScale(double factor) {
+        double exponent = SERVER_SPEC.isLoaded() ? DRIVE_FORCE_EXPONENT.get() : DEFAULT_DRIVE_FORCE_EXPONENT;
+        return Math.pow(factor, exponent);
+    }
+
     public static double adaptiveStressResponse() {
         return SERVER_SPEC.isLoaded() ? ADAPTIVE_STRESS_RESPONSE.get() : DEFAULT_ADAPTIVE_STRESS_RESPONSE;
     }
@@ -74,6 +91,10 @@ public final class HeavySuspensionConfig {
 
     public static WeightScaling brakeScaling() {
         return SERVER_SPEC.isLoaded() ? BRAKE_SCALING.get() : DEFAULT_BRAKE_SCALING;
+    }
+
+    public static int maxTires() {
+        return SERVER_SPEC.isLoaded() ? MAX_TIRES.get() : DEFAULT_MAX_TIRES;
     }
 
     public enum WeightScaling {

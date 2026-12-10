@@ -2,12 +2,12 @@ package de.staticfx.heavysuspension.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
-import de.staticfx.heavysuspension.vehicle.VehicleLoads;
 import net.minecraft.SharedConstants;
 import net.minecraft.nbt.CompoundTag;
 
 public final class DriveStress {
     private static final double FACTOR_STEP = 0.05;
+    private static final double DRIVE_FACTOR_STEP = 0.01;
     private static final double EFFORT_RISE_SPEEDUP = 4;
     private static final double EFFORT_FLOOR = 0.01;
     private static final String DRIVE_FACTOR_KEY = "HeavySuspensionDriveFactor";
@@ -21,6 +21,7 @@ public final class DriveStress {
     private double effortSum;
     private int effortSamples;
     private double effort;
+    private double lastEffort;
 
     DriveStress(KineticBlockEntity wheel) {
         this.wheel = wheel;
@@ -34,18 +35,9 @@ public final class DriveStress {
         return driveFactor;
     }
 
-    void recordEffort(VehicleLoads loads, double push, double speed, double rolling) {
-        if (loads == null) {
-            return;
-        }
-
-        loads.recordDrive(push, rolling);
-        double cruiseSpeed = loads.cruiseSpeed();
-        if (push == 0 || !(cruiseSpeed > 0)) {
-            return;
-        }
-
-        effortSum += Math.clamp(1 - speed * Math.signum(push) / cruiseSpeed, 0, 1);
+    void recordEffort(double effort) {
+        lastEffort = Double.isFinite(effort) ? Math.clamp(effort, 0, 1) : 0;
+        effortSum += lastEffort;
         effortSamples++;
     }
 
@@ -54,26 +46,38 @@ public final class DriveStress {
             return;
         }
 
-        if (Math.abs(targetDriveFactor / driveFactor - 1) > FACTOR_STEP) {
+        boolean driveChanged = Math.abs(targetDriveFactor / driveFactor - 1) > DRIVE_FACTOR_STEP;
+        if (driveChanged) {
             driveFactor = targetDriveFactor;
         }
 
         float next = nextStressFactor();
         boolean reset = next == 1 && stressFactor != 1;
-        if (!reset && Math.abs(next / stressFactor - 1) <= FACTOR_STEP) {
+        boolean stressChanged = reset || Math.abs(next / stressFactor - 1) > FACTOR_STEP;
+        if (!driveChanged && !stressChanged) {
             return;
         }
 
-        stressFactor = next;
-        if (wheel.hasNetwork()) {
-            wheel.getOrCreateNetwork().updateStressFor(wheel, wheel.calculateStressApplied());
+        if (stressChanged) {
+            stressFactor = next;
+            if (wheel.hasNetwork()) {
+                wheel.getOrCreateNetwork().updateStressFor(wheel, wheel.calculateStressApplied());
+            }
         }
         wheel.setChanged();
         wheel.sendData();
     }
 
+    public double lastEffort() {
+        return lastEffort;
+    }
+
     public float stressFactor() {
         return stressFactor;
+    }
+
+    public float fullStressFactor() {
+        return HeavySuspensionConfig.driveStressScaling().apply(driveFactor);
     }
 
     public void write(CompoundTag tag) {

@@ -31,7 +31,6 @@ public final class Drive {
             rollingFriction *= FREE_ROLLING;
         }
 
-        stress.recordEffort(suspension.loads(), push, offroad.speed(), rollingFriction * factor * step);
         if (!HeavySuspensionConfig.heavyDrive()) {
             return offroadImpulse;
         }
@@ -42,12 +41,28 @@ public final class Drive {
 
         double offroadResistance = offroad.brakingFriction() * step;
         double brakeFactor = HeavySuspensionConfig.brakeScaling().apply(factor);
-        double resistance = (rollingFriction * factor + brakeFriction * brakeFactor) * step;
+        double rollingFactor = freeRolling ? HeavySuspensionConfig.driveForceScale(factor) : factor;
+        double resistance = (rollingFriction * rollingFactor + brakeFriction * brakeFactor) * step;
         double stableResistance = suspension.maxStableDamping(offroad.forward(), STABLE_SHARE);
         if (Double.isFinite(stableResistance)) {
             resistance = Math.min(resistance, Math.max(offroadResistance, stableResistance));
         }
 
-        return Math.clamp(push - offroad.speed() * resistance, -traction, traction);
+        double motorLimit = Math.abs(push) / factor * HeavySuspensionConfig.driveForceScale(factor);
+        double impulse = Math.clamp(limitMotor(push - offroad.speed() * resistance, push, motorLimit), -traction, traction);
+        stress.recordEffort(delivered(impulse, push) / motorLimit);
+        return impulse;
+    }
+
+    private static double limitMotor(double impulse, double push, double motorLimit) {
+        if (push == 0 || Math.signum(impulse) != Math.signum(push)) {
+            return impulse;
+        }
+
+        return Math.signum(impulse) * Math.min(Math.abs(impulse), motorLimit);
+    }
+
+    private static double delivered(double impulse, double push) {
+        return push != 0 && Math.signum(impulse) == Math.signum(push) ? Math.abs(impulse) : 0;
     }
 }

@@ -12,6 +12,7 @@ import de.staticfx.heavysuspension.physics.data.VehicleSolveInput;
 import de.staticfx.heavysuspension.physics.data.VelocityChange;
 import de.staticfx.heavysuspension.physics.data.Wheel;
 import de.staticfx.heavysuspension.wheel.HeavyWheelHolder;
+import de.staticfx.heavysuspension.wheel.RideHeight;
 import de.staticfx.heavysuspension.wheel.Suspension;
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.api.physics.mass.MassData;
@@ -42,10 +43,6 @@ public final class VehicleLoads {
     private MassData stepMass;
     private MassSnapshot engineMass;
     private long engineMassTick;
-    private double drivePush;
-    private double driveRolling;
-    private double lastDrivePush;
-    private double lastDriveRolling;
     private Vec3 groundPush = Vec3.ZERO;
     private Vec3 groundPushMoment = Vec3.ZERO;
     private Vec3 lastGroundPush = Vec3.ZERO;
@@ -69,8 +66,6 @@ public final class VehicleLoads {
         if (cached != null) {
             loads.engineMass = cached.engineMass;
             loads.engineMassTick = cached.engineMassTick;
-            loads.lastDrivePush = cached.drivePush;
-            loads.lastDriveRolling = cached.driveRolling;
             loads.lastGroundPush = cached.groundPush;
             loads.lastGroundPushMoment = cached.groundPushMoment;
         }
@@ -82,18 +77,9 @@ public final class VehicleLoads {
         return Math.max(1, wheels.size());
     }
 
-    public synchronized void recordDrive(double push, double rolling) {
-        drivePush += Math.abs(push);
-        driveRolling += rolling;
-    }
-
     public synchronized void recordGroundPush(Vec3 contact, Vec3 impulse) {
         groundPush = groundPush.add(impulse);
         groundPushMoment = groundPushMoment.add(contact.cross(impulse));
-    }
-
-    public synchronized double cruiseSpeed() {
-        return lastDriveRolling > 0 ? lastDrivePush / lastDriveRolling : Double.NaN;
     }
 
     public boolean anyDriven() {
@@ -170,7 +156,8 @@ public final class VehicleLoads {
                     StiffnessBehaviour.autoLevelOf(wheel),
                     distribution.loadFractions()[i],
                     compressionOf(wheel),
-                    measured[i] ? 0 : 1));
+                    measured[i] ? 0 : 1,
+                    RideHeight.of(wheel)));
         }
 
         VelocityChange otherForces = BodyResponse.velocityChange(massData, lastGroundPush, lastGroundPushMoment);
