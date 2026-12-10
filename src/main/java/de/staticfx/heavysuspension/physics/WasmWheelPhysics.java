@@ -89,7 +89,7 @@ public class WasmWheelPhysics implements WheelPhysics {
     }
 
     private static final int SOLVER_VALUES_PER_WHEEL = 8;
-    private static final int MOTION_VALUES = 9;
+    private static final int MOTION_VALUES = 15;
 
     @Override
     public synchronized Optional<double[]> solveVehicle(VehicleSolveInput input) {
@@ -104,7 +104,7 @@ public class WasmWheelPhysics implements WheelPhysics {
 
         int massPtr = writeMassToMemory(input.mass());
         int wheelPtr = writeToMemory(solverWheelValues(input.wheels()));
-        int motionPtr = writeToMemory(motionValues(input.motion()));
+        int motionPtr = writeToMemory(motionValues(input.motion(), input.otherForces()));
         int impulsePtr = bridge.alloc(impulseBytes);
 
         try {
@@ -154,12 +154,19 @@ public class WasmWheelPhysics implements WheelPhysics {
         return values;
     }
 
-    private static double[] motionValues(BodyMotion motion) {
+    private static double[] motionValues(BodyMotion motion, VelocityChange otherForces) {
         Vec3 linear = motion.linearVelocity();
         Vec3 angular = motion.angularVelocity();
         Vec3 gravity = motion.gravity();
+        Vec3 pushed = otherForces.linear();
+        Vec3 turned = otherForces.angular();
 
-        return new double[]{linear.x, linear.y, linear.z, angular.x, angular.y, angular.z, gravity.x, gravity.y, gravity.z};
+        return new double[]{
+                linear.x, linear.y, linear.z,
+                angular.x, angular.y, angular.z,
+                gravity.x, gravity.y, gravity.z,
+                pushed.x, pushed.y, pushed.z,
+                turned.x, turned.y, turned.z};
     }
 
     private int writeToMemory(double[] values) {

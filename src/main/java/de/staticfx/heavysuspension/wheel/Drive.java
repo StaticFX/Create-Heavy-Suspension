@@ -5,8 +5,8 @@ import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
 public final class Drive {
     private static final double OFFROAD_DRIVE = 1.75;
     private static final double OFFROAD_BRAKE = 0.3;
-    private static final double TIRE_GRIP = 0.8;
     private static final double FREE_ROLLING = 0.2;
+    private static final double STABLE_SHARE = 0.5;
 
     private final Suspension suspension;
     private final DriveStress stress;
@@ -16,7 +16,7 @@ public final class Drive {
         this.stress = stress;
     }
 
-    public double impulse(double offroadImpulse, OffroadDrive offroad) {
+    public double impulse(double offroadImpulse, OffroadDrive offroad, double traction) {
         if (!suspension.solved()) {
             return offroadImpulse;
         }
@@ -32,19 +32,22 @@ public final class Drive {
         }
 
         stress.recordEffort(suspension.loads(), push, offroad.speed(), rollingFriction * factor * step);
-        if (factor <= 1 && !freeRolling) {
+        if (!HeavySuspensionConfig.heavyDrive()) {
             return offroadImpulse;
+        }
+
+        if (factor <= 1 && !freeRolling) {
+            return Math.clamp(offroadImpulse, -traction, traction);
         }
 
         double offroadResistance = offroad.brakingFriction() * step;
         double brakeFactor = HeavySuspensionConfig.brakeScaling().apply(factor);
         double resistance = (rollingFriction * factor + brakeFriction * brakeFactor) * step;
-        double stableResistance = suspension.maxStableDamping(offroad.forward());
+        double stableResistance = suspension.maxStableDamping(offroad.forward(), STABLE_SHARE);
         if (Double.isFinite(stableResistance)) {
             resistance = Math.min(resistance, Math.max(offroadResistance, stableResistance));
         }
 
-        double traction = Math.max(0, TIRE_GRIP * offroad.surfaceBraking() * suspension.impulse());
         return Math.clamp(push - offroad.speed() * resistance, -traction, traction);
     }
 }

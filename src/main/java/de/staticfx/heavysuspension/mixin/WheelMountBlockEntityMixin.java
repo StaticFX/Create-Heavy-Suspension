@@ -102,15 +102,17 @@ public abstract class WheelMountBlockEntityMixin implements HeavyWheelHolder {
     private double heavysuspension$scaleDrive(double driveImpulse,
                                               @Local(name = "localVelocity") Vector3d localVelocity,
                                               @Local(name = "normalD") Vector3dc forward,
+                                              @Local(name = "sideD") Vector3dc side,
                                               @Local(name = "brakingFrictionStrength") double brakingFriction,
                                               @Local(name = "strengthMul") double strengthMul,
                                               @Local(name = "kineticSpeed") float kineticSpeed,
                                               @Local(name = "brakeStrength") double brakeStrength,
                                               @Local(name = "surfaceBraking") double surfaceBraking,
                                               @Local(argsOnly = true) double timeStep) {
-        OffroadDrive offroad = new OffroadDrive(BodyMotion.vec(forward), localVelocity.dot(forward), kineticSpeed,
+        OffroadDrive offroad = new OffroadDrive(BodyMotion.vec(forward), localVelocity.dot(forward),
+                BodyMotion.vec(side), localVelocity.dot(side), kineticSpeed,
                 brakeStrength, brakingFriction, surfaceBraking, strengthMul, timeStep);
-        return heavysuspension$wheel.drive().impulse(driveImpulse, offroad);
+        return heavysuspension$wheel.driveImpulse(driveImpulse, offroad);
     }
 
     @ModifyArg(method = "sable$physicsTick", at = @At(value = "INVOKE", target = "Lorg/joml/Vector3d;fma(DLorg/joml/Vector3dc;)Lorg/joml/Vector3d;", ordinal = 1), index = 0)
@@ -118,7 +120,7 @@ public abstract class WheelMountBlockEntityMixin implements HeavyWheelHolder {
                                                  @Local(name = "strengthMul") double strengthMul,
                                                  @Local(name = "sideD") Vector3dc side,
                                                  @Local(argsOnly = true) double timeStep) {
-        return heavysuspension$wheel.sideGrip().impulse(sideImpulse, BodyMotion.vec(side), strengthMul, timeStep);
+        return heavysuspension$wheel.sideImpulse(sideImpulse, BodyMotion.vec(side), strengthMul, timeStep);
     }
 
     @ModifyVariable(method = "sable$physicsTick", at = @At(value = "STORE", ordinal = 2), name = "localForce")

@@ -5,7 +5,7 @@ use crate::suspension::suspension_for_normal_mass;
 use crate::solver::{calculate_impulses, BodyVelocity, SolverWheel};
 use crate::wheels::{calculate_load, Wheel};
 
-const ABI_VERSION: u32 = 5;
+const ABI_VERSION: u32 = 6;
 const ALIGN: usize = 8;
 
 #[unsafe(no_mangle)]
@@ -92,7 +92,7 @@ fn read_wheels(data: &[f64]) -> Vec<Wheel> {
 }
 
 const SOLVER_VALUES_PER_WHEEL: usize = 8;
-const MOTION_VALUES: usize = 9;
+const MOTION_VALUES: usize = 15;
 
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn solve_vehicle(
@@ -115,8 +115,9 @@ pub unsafe extern "C" fn solve_vehicle(
     let wheels = read_solver_wheels(wheels);
     let velocity = read_velocity(motion);
     let gravity = read_gravity(motion);
+    let other_forces = read_other_forces(motion);
 
-    let Some(impulses) = calculate_impulses(&mass_data, &wheels, &velocity, gravity, dt) else { return 0; };
+    let Some(impulses) = calculate_impulses(&mass_data, &wheels, &velocity, &other_forces, gravity, dt) else { return 0; };
     if impulses.iter().any(|impulse| !impulse.is_finite()) { return 0; }
 
     impulses_out.copy_from_slice(&impulses);
@@ -145,4 +146,11 @@ fn read_velocity(data: &[f64]) -> BodyVelocity {
 
 fn read_gravity(data: &[f64]) -> DVec3 {
     DVec3::new(data[6], data[7], data[8])
+}
+
+fn read_other_forces(data: &[f64]) -> BodyVelocity {
+    BodyVelocity {
+        linear: DVec3::new(data[9], data[10], data[11]),
+        angular: DVec3::new(data[12], data[13], data[14]),
+    }
 }

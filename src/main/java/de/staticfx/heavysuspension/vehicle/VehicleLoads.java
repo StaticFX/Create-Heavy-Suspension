@@ -9,6 +9,7 @@ import de.staticfx.heavysuspension.physics.data.SolverWheel;
 import de.staticfx.heavysuspension.physics.data.VehicleInput;
 import de.staticfx.heavysuspension.physics.data.VehicleLoadDistribution;
 import de.staticfx.heavysuspension.physics.data.VehicleSolveInput;
+import de.staticfx.heavysuspension.physics.data.VelocityChange;
 import de.staticfx.heavysuspension.physics.data.Wheel;
 import de.staticfx.heavysuspension.wheel.HeavyWheelHolder;
 import de.staticfx.heavysuspension.wheel.Suspension;
@@ -45,6 +46,10 @@ public final class VehicleLoads {
     private double driveRolling;
     private double lastDrivePush;
     private double lastDriveRolling;
+    private Vec3 groundPush = Vec3.ZERO;
+    private Vec3 groundPushMoment = Vec3.ZERO;
+    private Vec3 lastGroundPush = Vec3.ZERO;
+    private Vec3 lastGroundPushMoment = Vec3.ZERO;
 
     private VehicleLoads(long tick, List<BlockEntity> wheels, List<Vec3> contacts, VehicleLoadDistribution distribution) {
         this.tick = tick;
@@ -66,6 +71,8 @@ public final class VehicleLoads {
             loads.engineMassTick = cached.engineMassTick;
             loads.lastDrivePush = cached.drivePush;
             loads.lastDriveRolling = cached.driveRolling;
+            loads.lastGroundPush = cached.groundPush;
+            loads.lastGroundPushMoment = cached.groundPushMoment;
         }
         CACHE.put(subLevel, loads);
         return loads;
@@ -78,6 +85,11 @@ public final class VehicleLoads {
     public synchronized void recordDrive(double push, double rolling) {
         drivePush += Math.abs(push);
         driveRolling += rolling;
+    }
+
+    public synchronized void recordGroundPush(Vec3 contact, Vec3 impulse) {
+        groundPush = groundPush.add(impulse);
+        groundPushMoment = groundPushMoment.add(contact.cross(impulse));
     }
 
     public synchronized double cruiseSpeed() {
@@ -112,6 +124,12 @@ public final class VehicleLoads {
     }
 
     private void startStep(MassData current) {
+        if (measured != null) {
+            lastGroundPush = groundPush;
+            lastGroundPushMoment = groundPushMoment;
+            groundPush = Vec3.ZERO;
+            groundPushMoment = Vec3.ZERO;
+        }
         measured = new boolean[wheels.size()];
         impulses = null;
 
@@ -155,7 +173,8 @@ public final class VehicleLoads {
                     measured[i] ? 0 : 1));
         }
 
-        return new VehicleSolveInput(massProperties(massData), solverWheels, motion, timeStep);
+        VelocityChange otherForces = BodyResponse.velocityChange(massData, lastGroundPush, lastGroundPushMoment);
+        return new VehicleSolveInput(massProperties(massData), solverWheels, motion, otherForces, timeStep);
     }
 
     private static double compressionOf(BlockEntity wheel) {

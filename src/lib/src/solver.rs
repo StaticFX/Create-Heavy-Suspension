@@ -31,14 +31,14 @@ struct Constraint {
 
 type Impulses = Vec<f64>;
 
-pub fn calculate_impulses(mass: &MassData, wheels: &[SolverWheel], velocity: &BodyVelocity, gravity: DVec3, dt: f64) -> Option<Impulses> {
+pub fn calculate_impulses(mass: &MassData, wheels: &[SolverWheel], velocity: &BodyVelocity, other_forces: &BodyVelocity, gravity: DVec3, dt: f64) -> Option<Impulses> {
     if !is_usable_mass(mass.total_mass) || dt <= 0.0 {
         return None;
     }
 
     let constraints: Vec<Option<Constraint>> = wheels
         .iter()
-        .map(|wheel| constraint_for(mass, wheel, velocity, gravity, ground_up(gravity), dt))
+        .map(|wheel| constraint_for(mass, wheel, velocity, other_forces, gravity, ground_up(gravity), dt))
         .collect();
 
     let active: Vec<usize> = (0..wheels.len()).filter(|&i| constraints[i].is_some()).collect();
@@ -84,9 +84,9 @@ fn ground_up(gravity: DVec3) -> DVec3 {
     if gravity.length_squared() > 0.0 { -gravity.normalize() } else { DVec3::Y }
 }
 
-fn constraint_for(mass: &MassData, wheel: &SolverWheel, velocity: &BodyVelocity, gravity: DVec3, up: DVec3, dt: f64) -> Option<Constraint> {
+fn constraint_for(mass: &MassData, wheel: &SolverWheel, velocity: &BodyVelocity, other_forces: &BodyVelocity, gravity: DVec3, up: DVec3, dt: f64) -> Option<Constraint> {
     let lever = wheel.contact - mass.center_of_mass;
-    let wheel_velocity = (velocity.linear + velocity.angular.cross(lever)).dot(up);
+    let wheel_velocity = point_velocity(velocity, lever, up);
     let compression = wheel.compression - wheel.age_in_steps * wheel_velocity * dt;
     if compression <= 0.0 {
         return None;
@@ -104,12 +104,16 @@ fn constraint_for(mass: &MassData, wheel: &SolverWheel, velocity: &BodyVelocity,
         return None;
     }
 
-    let velocity_after_gravity = wheel_velocity + gravity.dot(up) * dt;
+    let velocity_before_springs = wheel_velocity + point_velocity(other_forces, lever, up) + gravity.dot(up) * dt;
     Some(Constraint {
         rotation_axis: lever.cross(up),
         compliance: 1.0 / (dt * response),
-        target_velocity: spring * compression / response - velocity_after_gravity,
+        target_velocity: spring * compression / response - velocity_before_springs,
     })
+}
+
+fn point_velocity(velocity: &BodyVelocity, lever: DVec3, up: DVec3) -> f64 {
+    (velocity.linear + velocity.angular.cross(lever)).dot(up)
 }
 
 #[cfg(test)]
@@ -135,6 +139,7 @@ mod tests {
         last_compressions: Vec<f64>,
         lowest_impulse: f64,
         highest_speed: f64,
+        roll_torque: f64,
     }
 
     impl Vehicle {
@@ -162,6 +167,7 @@ mod tests {
                 velocity: BodyVelocity { linear: DVec3::ZERO, angular: DVec3::ZERO },
                 lowest_impulse: 0.0,
                 highest_speed: 0.0,
+                roll_torque: 0.0,
             }
         }
 
@@ -186,7 +192,8 @@ mod tests {
                 })
                 .collect();
 
-            let impulses = calculate_impulses(&self.mass, &wheels, &self.velocity, DVec3::new(0.0, -GRAVITY, 0.0), DT).unwrap();
+            let roll = BodyVelocity { linear: DVec3::ZERO, angular: self.mass.inverse_inertia * DVec3::new(0.0, 0.0, self.roll_torque * DT) };
+            let impulses = calculate_impulses(&self.mass, &wheels, &self.velocity, &roll, DVec3::new(0.0, -GRAVITY, 0.0), DT).unwrap();
 
             for (i, &contact) in self.contacts.iter().enumerate() {
                 self.lowest_impulse = self.lowest_impulse.min(impulses[i]);
@@ -195,6 +202,7 @@ mod tests {
                 self.velocity.angular += self.mass.inverse_inertia * lever.cross(UP * impulses[i]);
             }
             self.velocity.linear.y -= GRAVITY * DT;
+            self.velocity.angular += self.mass.inverse_inertia * DVec3::new(0.0, 0.0, self.roll_torque * DT);
 
             self.height += self.velocity.linear.y * DT;
             self.pitch += self.velocity.angular.x * DT;
@@ -315,10 +323,23 @@ mod tests {
     }
 
     #[test]
+    fn cornering_lean_matches_spring_rate() {
+        let mut vehicle = Vehicle::new(2012.0, DVec3::new(381.0, 894.0, 872.0), 1.0);
+        vehicle.auto_level = true;
+        vehicle.run(800);
+        let spring = crate::suspension::auto_spring_rate(1.0, 2012.0 / 4.0, GRAVITY);
+        let expected_roll = 0.05;
+        vehicle.roll_torque = expected_roll * spring * 4.0 * 1.5 * 1.5;
+        vehicle.run(1600);
+        assert!((vehicle.roll / expected_roll - 1.0).abs() < 0.05, "roll {} expected {}", vehicle.roll, expected_roll);
+    }
+
+    #[test]
     fn airborne_wheels_do_nothing() {
         let vehicle = Vehicle::new(2012.0, DVec3::splat(1000.0), 1.0);
         let wheels = [SolverWheel { contact: DVec3::ZERO, multiplier: 1.0, auto_level: false, load_fraction: 1.0, compression: -0.5, age_in_steps: 0.0 }];
-        let impulses = calculate_impulses(&vehicle.mass, &wheels, &vehicle.velocity, DVec3::new(0.0, -GRAVITY, 0.0), DT).unwrap();
+        let still = BodyVelocity { linear: DVec3::ZERO, angular: DVec3::ZERO };
+        let impulses = calculate_impulses(&vehicle.mass, &wheels, &vehicle.velocity, &still, DVec3::new(0.0, -GRAVITY, 0.0), DT).unwrap();
         assert_eq!(impulses, vec![0.0]);
     }
 }

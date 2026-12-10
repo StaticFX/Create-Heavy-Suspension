@@ -19,7 +19,7 @@ public final class SuspensionDebug {
             return;
         }
 
-        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={} mass={} bodyVelocity={}",
+        LOGGER.info("[HS] tick={} wheel={} compression={} impulse={} offroadImpulse={} hitNormal={} offroadForce={} contactVelocity={} grip={} position={} mass={} bodyVelocity={} localVelocity={}",
                 wheel.getLevel().getGameTime(),
                 wheel.getBlockPos().toShortString(),
                 format(suspension.compression()),
@@ -31,7 +31,8 @@ public final class SuspensionDebug {
                 vector(grip),
                 vector(suspension.position()),
                 format(suspension.mass()),
-                vector(suspension.bodyVelocity()));
+                vector(suspension.bodyVelocity()),
+                vector(suspension.localVelocity()));
     }
 
     private static String vector(Vec3 vector) {

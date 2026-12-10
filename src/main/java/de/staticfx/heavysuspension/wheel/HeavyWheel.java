@@ -1,6 +1,7 @@
 package de.staticfx.heavysuspension.wheel;
 
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
+import de.staticfx.heavysuspension.config.HeavySuspensionConfig;
 import de.staticfx.heavysuspension.debug.SuspensionDebug;
 import de.staticfx.heavysuspension.physics.PhysicsProvider;
 import de.staticfx.heavysuspension.physics.WheelPhysics;
@@ -19,6 +20,8 @@ public final class HeavyWheel {
     private final Drive drive;
     private final SideGrip sideGrip;
     private final HeldExtension heldExtension = new HeldExtension();
+    private double driveImpulse;
+    private double surfaceBraking;
 
     public HeavyWheel(KineticBlockEntity wheel) {
         this.wheel = wheel;
@@ -54,16 +57,34 @@ public final class HeavyWheel {
         return suspension.groundUp().scale(suspension.impulse()).add(grip);
     }
 
+    public double driveImpulse(double offroadImpulse, OffroadDrive offroad) {
+        surfaceBraking = offroad.surfaceBraking();
+        double sideDemand = sideGrip.impulse(
+                SideGrip.offroadImpulse(offroad.sideSpeed(), surfaceBraking, offroad.strengthMul(), offroad.timeStep()),
+                offroad.side(), offroad.strengthMul(), offroad.timeStep());
+        driveImpulse = drive.impulse(offroadImpulse, offroad, remainingGrip(sideDemand));
+        suspension.recordGroundPush(offroad.forward().scale(driveImpulse));
+        return driveImpulse;
+    }
+
+    public double sideImpulse(double offroadImpulse, Vec3 side, double strengthMul, double timeStep) {
+        double grip = sideGrip.impulse(offroadImpulse, side, strengthMul, timeStep);
+        double impulse = HeavySuspensionConfig.heavyDrive() && suspension.solved() ? clamp(grip, remainingGrip(driveImpulse)) : grip;
+        suspension.recordGroundPush(side.scale(impulse));
+        return impulse;
+    }
+
+    private double remainingGrip(double used) {
+        double tireGrip = suspension.tireGrip(surfaceBraking);
+        return Math.sqrt(Math.max(0, tireGrip * tireGrip - used * used));
+    }
+
+    private static double clamp(double impulse, double limit) {
+        return Math.clamp(impulse, -limit, limit);
+    }
+
     public Suspension suspension() {
         return suspension;
-    }
-
-    public Drive drive() {
-        return drive;
-    }
-
-    public SideGrip sideGrip() {
-        return sideGrip;
     }
 
     public DriveStress stress() {

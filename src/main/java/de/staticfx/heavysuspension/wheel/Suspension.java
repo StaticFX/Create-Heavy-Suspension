@@ -17,6 +17,7 @@ public final class Suspension {
     public static final double NOT_IN_RANGE = -1;
     private static final double DAMPING_RATIO = 0.7;
     private static final double REST_LENGTH = 0.65;
+    private static final double TIRE_FRICTION = 0.8;
     private static final Vec3 UP = new Vec3(0, 1, 0);
 
     private final SmartBlockEntity wheel;
@@ -33,6 +34,7 @@ public final class Suspension {
     private boolean vehicleDriven;
     private double mass;
     private Vec3 bodyVelocity = Vec3.ZERO;
+    private Vec3 localVelocity = Vec3.ZERO;
     private Vec3 position = Vec3.ZERO;
 
     Suspension(SmartBlockEntity wheel) {
@@ -73,6 +75,7 @@ public final class Suspension {
     double solve(ServerSubLevel subLevel, MassData massData, Pose3d pose, RigidBodyHandle handle, double timeStep, WheelPhysics physics) {
         VehicleLoads vehicle = VehicleLoads.of(subLevel, wheel, massData, timeStep, physics);
         BodyMotion motion = BodyMotion.of(pose, handle, wheel.getLevel());
+        localVelocity = motion.linearVelocity();
         groundUp = motion.gravity().lengthSqr() == 0 ? UP : motion.gravity().normalize().reverse();
         stepMass = vehicle.massFor(wheel, massData);
         load = stepMass.getMass() * vehicle.loadFraction(wheel);
@@ -91,12 +94,22 @@ public final class Suspension {
         return solvedImpulse;
     }
 
+    void recordGroundPush(Vec3 impulse) {
+        if (solved && loads != null) {
+            loads.recordGroundPush(contact(), impulse);
+        }
+    }
+
+    public double tireGrip(double surfaceBraking) {
+        return Math.max(0, TIRE_FRICTION * surfaceBraking * impulse);
+    }
+
     public Vec3 alongGround(Vec3 vector) {
         return vector.subtract(groundUp.scale(vector.dot(groundUp)));
     }
 
-    public double maxStableDamping(Vec3 direction) {
-        return BodyResponse.maxStableDamping(stepMass, contact(), direction, wheelCount);
+    public double maxStableDamping(Vec3 direction, double share) {
+        return BodyResponse.maxStableDamping(stepMass, contact(), direction, wheelCount, share);
     }
 
     public Vec3 contact() {
@@ -145,6 +158,10 @@ public final class Suspension {
 
     public Vec3 bodyVelocity() {
         return bodyVelocity;
+    }
+
+    public Vec3 localVelocity() {
+        return localVelocity;
     }
 
     public Vec3 position() {
